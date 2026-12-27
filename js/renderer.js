@@ -13,6 +13,22 @@ export class Renderer {
 
     ctx.clearRect(0, 0, width, height);
 
+    // Phase 12: Subtle screen shake during high tension / crystal impact
+    const tension = state.horrorTension || 0;
+    const shakeAmt =
+      state.hazardHitFlash > 0.05
+        ? state.hazardHitFlash * 5
+        : tension > 0.65
+          ? (tension - 0.65) * 4.5
+          : 0;
+    ctx.save();
+    if (shakeAmt > 0.05) {
+      ctx.translate(
+        (Math.random() - 0.5) * shakeAmt,
+        (Math.random() - 0.5) * shakeAmt
+      );
+    }
+
     environment.render(ctx, state.elapsed);
     this._drawAutoclaveNodes(state);
     this._drawBumperWalls(state);
@@ -21,7 +37,9 @@ export class Renderer {
     this._drawSteamPuffs(state.steamPuffs);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
     this._drawPlaceholderPlayer(state.player);
+    this._drawHorrorOverlay(width, height, state);
     this._drawDebugWatermark(width, height, state);
+    ctx.restore();
   }
 
   _drawAutoclaveCore(cx, cy, elapsed) {
@@ -252,8 +270,12 @@ export class Renderer {
       ctx.arc(0, 0, auraR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Jagged resonant crystal silhouette
+      // Jagged resonant crystal silhouette with proximity vibration
+      const vibe = isNear ? 2.1 : 0.4;
+      const vx = Math.sin(state.elapsed * 42 + s.phase) * vibe;
+      const vy = Math.cos(state.elapsed * 37 + s.phase) * vibe;
       ctx.save();
+      ctx.translate(vx, vy);
       ctx.rotate(s.angle + Math.sin(state.elapsed * 1.6 + s.phase) * 0.05);
       ctx.fillStyle = isNear ? "#6b1f38" : "#44172b";
       ctx.strokeStyle = isNear ? "#ff6b84" : "#d95b7a";
@@ -464,13 +486,43 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawHorrorOverlay(width, height, state) {
+    const { ctx } = this;
+    const tension = state.horrorTension || 0;
+
+    // Subtle light flicker (kept gentle so controls remain readable)
+    const flickerWave =
+      Math.sin(state.elapsed * 19) * Math.sin(state.elapsed * 7.3);
+    if (flickerWave > 0.72) {
+      const darkAlpha = (0.04 + tension * 0.14).toFixed(3);
+      ctx.fillStyle = `rgba(4, 2, 8, ${darkAlpha})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // Pulsing dark claustrophobic vignette
+    const pulse = 0.04 * Math.sin(state.elapsed * 2.2);
+    const vigAlpha = Math.min(0.68, 0.28 + tension * 0.28 + pulse);
+    const grad = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      height * 0.28,
+      width / 2,
+      height / 2,
+      width * 0.65
+    );
+    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    grad.addColorStop(1, `rgba(6, 2, 10, ${vigAlpha.toFixed(3)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  }
+
   _drawDebugWatermark(width, height, state) {
     const { ctx } = this;
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 11 // ${state.mode.toUpperCase()}`,
+      `PHASE 12 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );

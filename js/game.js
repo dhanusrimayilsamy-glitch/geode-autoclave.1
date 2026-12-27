@@ -3,6 +3,7 @@ import { createInitialState, GAME_MODES } from "./state.js";
 import { InputManager } from "./input.js";
 import { Renderer } from "./renderer.js";
 import { Environment } from "./environment.js";
+import { HorrorAudio } from "./audio.js";
 
 export class Game {
   constructor(canvas, ui) {
@@ -15,6 +16,7 @@ export class Game {
     this.input = new InputManager(canvas);
     this.environment = new Environment(this.canvas.width, this.canvas.height);
     this.renderer = new Renderer(canvas);
+    this.audio = new HorrorAudio();
 
     this._rafId = null;
     this._lastTimestamp = 0;
@@ -41,6 +43,7 @@ export class Game {
   }
 
   start() {
+    this.audio.unlock();
     this.state.mode = GAME_MODES.PLAYING;
     this._syncUI();
   }
@@ -168,6 +171,7 @@ export class Game {
         player.vx = nx * 170;
         player.vy = ny * 170;
         this.state.hazardHitFlash = 1;
+        this.audio.playImpact();
         this.state.pressure = Math.min(
           CONFIG.PRESSURE.MAX,
           this.state.pressure + 6 * dt + 2.5
@@ -375,6 +379,15 @@ export class Game {
     }
 
     this.environment.update(dt);
+
+    // Phase 12: Horror tension, subtle screen flicker & procedural audio
+    const pressureTension = Math.max(0, (this.state.pressure - 50) / 50);
+    const hazardTension = this.state.nearCrystalHazard ? 0.55 : 0;
+    this.state.horrorTension = Math.min(
+      1,
+      Math.max(pressureTension, hazardTension, this.state.hazardHitFlash)
+    );
+    this.audio.update(dt, this.state.horrorTension, totalVentFlow);
 
     // 6. Two-node autoclave steam routing & sealed tray sterilization
     const { MIN, SAFE_MIN, SAFE_MAX, MAX } = CONFIG.PRESSURE;
