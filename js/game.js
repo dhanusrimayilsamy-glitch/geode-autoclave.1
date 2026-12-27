@@ -178,9 +178,26 @@ export class Game {
     }
     this.state.nearbyInteractableId = nearest ? nearest.id : null;
 
-    // 4. Handle E/Space or direct mouse click interaction
+    // 4. Handle E/Space, mouse click, and continuous valve rotation (Q/R or Wheel)
     const pressedInteract = this.input.consumePress("KeyE", "Space");
     const clicked = this.input.consumeClick();
+    const wheelDelta = this.input.consumeWheel();
+
+    if (nearest && nearest.type === "valve") {
+      if (this.input.isDown("KeyR")) {
+        nearest.targetOpenLevel = Math.min(1, nearest.targetOpenLevel + 0.85 * dt);
+      }
+      if (this.input.isDown("KeyQ")) {
+        nearest.targetOpenLevel = Math.max(0, nearest.targetOpenLevel - 0.85 * dt);
+      }
+      if (wheelDelta !== 0) {
+        const step = wheelDelta < 0 ? 0.12 : -0.12;
+        nearest.targetOpenLevel = Math.min(
+          1,
+          Math.max(0, nearest.targetOpenLevel + step)
+        );
+      }
+    }
 
     if (pressedInteract && nearest) {
       this._interactWith(nearest);
@@ -194,22 +211,39 @@ export class Game {
       }
     }
 
-    // 5. Update valves, steam puffs, and pressure
+    // 5. Update valves (smooth rotation & proportional steam flow)
+    let totalVentFlow = 0;
     let openValves = 0;
+    const pressureFactor = Math.max(0.25, Math.min(1.6, this.state.pressure / 40));
+
     for (const item of this.state.interactables) {
       if (item.type === "valve") {
-        if (item.open) {
-          openValves += 1;
-          item.rotation += dt * 4.5;
-          if (Math.random() < dt * 10) {
+        // Smoothly ease openLevel toward targetOpenLevel
+        const diff = item.targetOpenLevel - item.openLevel;
+        item.openLevel += diff * Math.min(1, dt * 8);
+        if (Math.abs(diff) < 0.004) item.openLevel = item.targetOpenLevel;
+
+        item.open = item.openLevel > 0.05;
+        item.rotation = item.openLevel * Math.PI * 3; // 1.5 full turns
+
+        if (item.openLevel > 0.02) {
+          totalVentFlow += item.openLevel;
+          if (item.open) openValves += 1;
+
+          // Emit directional steam puffs proportional to valve opening & pressure
+          const spawnRate = item.openLevel * 22 * pressureFactor;
+          if (Math.random() < spawnRate * dt) {
+            const spread = (Math.random() - 0.5) * 0.42;
+            const angle = item.ventAngle + spread;
+            const speed = (38 + Math.random() * 54) * (0.4 + item.openLevel * 0.8) * pressureFactor;
             this.state.steamPuffs.push({
-              x: item.x + (Math.random() - 0.5) * 8,
-              y: item.y + (Math.random() - 0.5) * 8,
-              vx: (Math.random() - 0.5) * 26,
-              vy: -22 - Math.random() * 24,
-              r: 4 + Math.random() * 5,
+              x: item.x + Math.cos(item.ventAngle) * (item.radius + 2),
+              y: item.y + Math.sin(item.ventAngle) * (item.radius + 2),
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              r: 3 + item.openLevel * 5 + Math.random() * 3,
               life: 0,
-              maxLife: 0.7 + Math.random() * 0.4,
+              maxLife: 0.55 + item.openLevel * 0.45 + Math.random() * 0.25,
             });
           }
         }
@@ -221,7 +255,9 @@ export class Game {
       puff.life += dt;
       puff.x += puff.vx * dt;
       puff.y += puff.vy * dt;
-      puff.r += dt * 10;
+      puff.vx *= Math.exp(-1.8 * dt);
+      puff.vy *= Math.exp(-1.8 * dt);
+      puff.r += dt * 12;
       if (puff.life >= puff.maxLife) {
         this.state.steamPuffs.splice(i, 1);
       }
@@ -229,9 +265,9 @@ export class Game {
 
     this.environment.update(dt);
 
-    // Pressure responds to sealed state & open steam valves
-    const baseDrift = this.state.chamberSealed ? 0.55 : -0.15;
-    const venting = openValves * 0.65;
+    // Pressure responds to sealed state & proportional steam venting
+    const baseDrift = this.state.chamberSealed ? 0.65 : -0.15;
+    const venting = totalVentFlow * 0.9;
     this.state.pressure = Math.min(
       99.9,
       Math.max(0.0, this.state.pressure + (baseDrift - venting) * dt)
@@ -300,15 +336,13 @@ export class Game {
     this.ui.chamberValue.textContent = chamberStatus;
 
     if (nearest) {
-      const action =
-        nearest.type === "valve"
-          ? nearest.open
-            ? `close ${nearest.label}`
-            : `open ${nearest.label}`
-          : nearest.active
-            ? "unseal the chamber"
-            : "seal the chamber";
-      this.ui.instructionValue.textContent = `Press E or Click to ${action}`;
+      if (nearest.type === "valve") {
+        const pct = Math.round(nearest.openLevel * 100);
+        this.ui.instructionValue.textContent = `${nearest.label} (${pct}%)  •  E/Click: Toggle  •  Q/R or Scroll: Rotate`;
+      } else {
+        const action = nearest.active ? "unseal the chamber" : "seal the chamber";
+        this.ui.instructionValue.textContent = `Press E or Click to ${action}`;
+      }
     } else if (pressure >= 75) {
       this.ui.instructionValue.textContent =
         "WARNING: High pressure! Open a steam valve to vent.";
@@ -320,7 +354,7 @@ export class Game {
 
   _interactWith(item) {
     if (item.type === "valve") {
-      item.open = !item.open;
+      item.targetOpenLevel = item.targetOpenLevel > 0.05 ? 0 : 1;
     } else if (item.type === "console") {
       this.state.chamberSealed = !this.state.chamberSealed;
       item.active = this.state.chamberSealed;

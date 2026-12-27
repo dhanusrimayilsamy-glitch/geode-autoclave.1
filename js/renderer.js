@@ -77,26 +77,67 @@ export class Renderer {
       }
 
       if (item.type === "valve") {
+        const level = item.openLevel || 0;
+
+        // Directional steam jet cone when open
+        if (level > 0.05) {
+          ctx.save();
+          ctx.rotate(item.ventAngle);
+          const jetLen = 28 + level * 52;
+          const jetGrad = ctx.createLinearGradient(item.radius, 0, item.radius + jetLen, 0);
+          jetGrad.addColorStop(0, `rgba(180, 228, 255, ${(0.28 * level).toFixed(3)})`);
+          jetGrad.addColorStop(1, "rgba(180, 228, 255, 0)");
+          ctx.fillStyle = jetGrad;
+          ctx.beginPath();
+          ctx.moveTo(item.radius, -4);
+          ctx.lineTo(item.radius + jetLen, -14 - level * 12);
+          ctx.lineTo(item.radius + jetLen, 14 + level * 12);
+          ctx.lineTo(item.radius, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
         // Valve housing
         ctx.fillStyle = "#1c1a24";
-        ctx.strokeStyle = item.open ? "#7ad1ff" : "rgba(180, 165, 200, 0.55)";
+        ctx.strokeStyle = level > 0.05 ? "#7ad1ff" : "rgba(180, 165, 200, 0.55)";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
+        // Circular flow-level arc gauge around the valve
+        if (level > 0.01) {
+          ctx.strokeStyle = "#88e0ff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(
+            0,
+            0,
+            item.radius + 5,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * level
+          );
+          ctx.stroke();
+        }
+
         // Rotating wheel spokes
+        ctx.save();
         ctx.rotate(item.rotation);
-        ctx.strokeStyle = item.open ? "#9ae0ff" : "#8b7da0";
+        ctx.strokeStyle = level > 0.05 ? "#9ae0ff" : "#8b7da0";
         ctx.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
           const a = (i / 4) * Math.PI * 2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(a) * (item.radius - 2), Math.sin(a) * (item.radius - 2));
+          ctx.lineTo(
+            Math.cos(a) * (item.radius - 2),
+            Math.sin(a) * (item.radius - 2)
+          );
           ctx.stroke();
         }
+        ctx.restore();
       } else if (item.type === "console") {
         ctx.fillStyle = "#181c24";
         ctx.strokeStyle = item.active ? "#c29bf0" : "#d98c3f";
@@ -112,19 +153,14 @@ export class Renderer {
       }
 
       if (isNearby) {
-        ctx.rotate(-(item.rotation || 0));
         ctx.font = "10px 'Courier New', monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = "rgba(230, 227, 234, 0.9)";
-        const action =
+        ctx.fillStyle = "rgba(230, 227, 234, 0.92)";
+        const label =
           item.type === "valve"
-            ? item.open
-              ? "CLOSE"
-              : "OPEN"
-            : item.active
-              ? "UNSEAL"
-              : "SEAL";
-        ctx.fillText(`[E / CLICK] ${action}`, 0, -item.radius - 14);
+            ? `${Math.round((item.openLevel || 0) * 100)}% [E/CLICK • Q/R • SCROLL]`
+            : `[E / CLICK] ${item.active ? "UNSEAL" : "SEAL"}`;
+        ctx.fillText(label, 0, -item.radius - 16);
       }
 
       ctx.restore();
@@ -199,7 +235,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 4 // ${state.mode.toUpperCase()}`,
+      `PHASE 5 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );

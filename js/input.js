@@ -3,7 +3,14 @@ export class InputManager {
     this.canvas = canvas;
     this.keys = new Set();
     this.justPressed = new Set();
-    this.pointer = { x: 0, y: 0, inside: false, down: false, clicked: false };
+    this.pointer = {
+      x: 0,
+      y: 0,
+      inside: false,
+      down: false,
+      clicked: false,
+      wheelDelta: 0,
+    };
 
     this._onKeyDown = (event) => {
       if (!this.keys.has(event.code)) {
@@ -42,6 +49,11 @@ export class InputManager {
       this.pointer.inside = false;
       this.pointer.down = false;
     };
+
+    this._onWheel = (event) => {
+      event.preventDefault();
+      this.pointer.wheelDelta += event.deltaY;
+    };
   }
 
   attach() {
@@ -49,6 +61,7 @@ export class InputManager {
     window.addEventListener("keyup", this._onKeyUp);
     this.canvas.addEventListener("mousemove", this._onMouseMove);
     this.canvas.addEventListener("mousedown", this._onMouseDown);
+    this.canvas.addEventListener("wheel", this._onWheel, { passive: false });
     window.addEventListener("mouseup", this._onMouseUp);
     this.canvas.addEventListener("mouseleave", this._onMouseLeave);
   }
@@ -58,6 +71,7 @@ export class InputManager {
     window.removeEventListener("keyup", this._onKeyUp);
     this.canvas.removeEventListener("mousemove", this._onMouseMove);
     this.canvas.removeEventListener("mousedown", this._onMouseDown);
+    this.canvas.removeEventListener("wheel", this._onWheel);
     window.removeEventListener("mouseup", this._onMouseUp);
     this.canvas.removeEventListener("mouseleave", this._onMouseLeave);
     this.keys.clear();
@@ -84,8 +98,15 @@ export class InputManager {
     return clicked;
   }
 
+  consumeWheel() {
+    const delta = this.pointer.wheelDelta;
+    this.pointer.wheelDelta = 0;
+    return delta;
+  }
+
   endFrame() {
     this.justPressed.clear();
     this.pointer.clicked = false;
+    this.pointer.wheelDelta = 0;
   }
 }
