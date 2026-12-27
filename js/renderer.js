@@ -16,6 +16,7 @@ export class Renderer {
     environment.render(ctx, state.elapsed);
     this._drawAutoclaveNodes(state);
     this._drawBumperWalls(state);
+    this._drawResonantShards(state);
     this._drawInteractables(state);
     this._drawSteamPuffs(state.steamPuffs);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
@@ -211,6 +212,87 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawResonantShards(state) {
+    if (!state.resonantShards) return;
+    const { ctx } = this;
+    const player = state.player;
+
+    ctx.save();
+    for (const s of state.resonantShards) {
+      const dist = Math.hypot(player.x - s.x, player.y - s.y);
+      const isNear = dist <= s.warnRange;
+      const pulse = 0.7 + Math.sin(state.elapsed * 3.4 + s.phase) * 0.3;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      // Proximity warning zone ring
+      if (isNear) {
+        ctx.strokeStyle = `rgba(235, 92, 110, ${(0.45 + pulse * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, s.warnRange, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Expanding resonance aura
+      const auraR = s.radius + 14 + pulse * 14;
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, auraR);
+      grad.addColorStop(
+        0,
+        isNear
+          ? `rgba(235, 82, 108, ${(0.45 * pulse).toFixed(2)})`
+          : `rgba(196, 75, 130, ${(0.28 * pulse).toFixed(2)})`
+      );
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jagged resonant crystal silhouette
+      ctx.save();
+      ctx.rotate(s.angle + Math.sin(state.elapsed * 1.6 + s.phase) * 0.05);
+      ctx.fillStyle = isNear ? "#6b1f38" : "#44172b";
+      ctx.strokeStyle = isNear ? "#ff6b84" : "#d95b7a";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      const spikes = 6;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2;
+        const r = i % 2 === 0 ? s.radius : s.radius * 0.48;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Floating warning indicator when player approaches
+      if (isNear) {
+        ctx.font = "bold 11px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff8599";
+        ctx.fillText("! RESONANT SHARD", 0, -s.radius - 12);
+      }
+
+      ctx.restore();
+    }
+
+    // Brief crimson flash vignette on crystal collision
+    if (state.hazardHitFlash > 0.01) {
+      ctx.fillStyle = `rgba(220, 50, 75, ${(state.hazardHitFlash * 0.22).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    ctx.restore();
+  }
+
   _drawInteractables(state) {
     const { ctx } = this;
     for (const item of state.interactables) {
@@ -388,7 +470,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 10 // ${state.mode.toUpperCase()}`,
+      `PHASE 11 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );

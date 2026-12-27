@@ -149,6 +149,33 @@ export class Game {
     player.x = clamped.x;
     player.y = clamped.y;
 
+    // 1b. Resonant crystal shard proximity warning & collision detection
+    this.state.hazardHitFlash = Math.max(0, this.state.hazardHitFlash - dt * 3);
+    let nearHazard = false;
+    for (const shard of this.state.resonantShards || []) {
+      const sdx = player.x - shard.x;
+      const sdy = player.y - shard.y;
+      const sdist = Math.hypot(sdx, sdy);
+      if (sdist <= shard.warnRange) {
+        nearHazard = true;
+      }
+      const minDist = shard.radius + player.radius;
+      if (sdist < minDist && sdist > 0.001) {
+        const nx = sdx / sdist;
+        const ny = sdy / sdist;
+        player.x = shard.x + nx * minDist;
+        player.y = shard.y + ny * minDist;
+        player.vx = nx * 170;
+        player.vy = ny * 170;
+        this.state.hazardHitFlash = 1;
+        this.state.pressure = Math.min(
+          CONFIG.PRESSURE.MAX,
+          this.state.pressure + 6 * dt + 2.5
+        );
+      }
+    }
+    this.state.nearCrystalHazard = nearHazard;
+
     // 2. Smooth facing toward mouse cursor (or movement direction)
     let targetAngle = player.facing;
     if (this.input.pointer.inside) {
@@ -479,6 +506,9 @@ export class Game {
         const action = nearest.active ? "unseal the chamber" : "seal the chamber";
         this.ui.instructionValue.textContent = `Press E or Click to ${action}`;
       }
+    } else if (this.state.nearCrystalHazard) {
+      this.ui.instructionValue.textContent =
+        "WARNING: Resonant crystal shard nearby! Keep your distance.";
     } else if (isDanger) {
       this.ui.instructionValue.textContent =
         "CRITICAL PRESSURE! Open steam valves immediately to vent below 65 PSI.";
