@@ -265,7 +265,7 @@ export class Game {
 
     this.environment.update(dt);
 
-    // Pressure responds to sealed state & proportional steam venting
+    // 6. Two-node autoclave steam routing & sealed tray sterilization
     const { MIN, SAFE_MIN, SAFE_MAX, MAX } = CONFIG.PRESSURE;
     const baseDrift = this.state.chamberSealed ? 1.8 : -0.6;
     const venting = totalVentFlow * 1.45;
@@ -273,6 +273,43 @@ export class Game {
       MAX,
       Math.max(MIN, this.state.pressure + (baseDrift - venting) * dt)
     );
+
+    const valveById = {};
+    for (const item of this.state.interactables) {
+      if (item.type === "valve") valveById[item.id] = item;
+    }
+
+    let nodeProgressSum = 0;
+    for (const node of this.state.nodes) {
+      let flow = 0;
+      for (const vid of node.valveIds) {
+        if (valveById[vid]) flow += valveById[vid].openLevel;
+      }
+      // Normalize 0..2 valves into 0..1 flow indicator
+      node.steamFlow = Math.min(1, flow / 2);
+
+      // Process sealed sterilization tray when steam enters the node & chamber is sealed
+      if (node.traySealed && !node.trayComplete && this.state.chamberSealed && this.state.pressure >= SAFE_MIN) {
+        const pressureMult =
+          this.state.pressure <= SAFE_MAX
+            ? 1.0
+            : this.state.pressure < 80
+              ? 0.55
+              : 0.25;
+        const steamMult = 0.25 + node.steamFlow * 1.4;
+        const rate = 2.6 * pressureMult * steamMult;
+        node.trayProgress = Math.min(100, node.trayProgress + rate * dt);
+        if (node.trayProgress >= 100) {
+          node.trayComplete = true;
+        }
+      }
+      nodeProgressSum += node.trayProgress;
+    }
+
+    this.state.sterilization =
+      this.state.nodes.length > 0
+        ? nodeProgressSum / this.state.nodes.length
+        : 0;
 
     if (openValves > 0) {
       this.state.chamberStatus = "VENTING";
@@ -290,20 +327,6 @@ export class Game {
     } else {
       this.state.chamberStatus = "UNSEALED";
       this.state.steamStatus = "IDLE";
-    }
-
-    // Sterilization advances fastest in the safe pressure range (30–65 PSI)
-    if (this.state.chamberSealed && this.state.pressure >= SAFE_MIN) {
-      const rate =
-        this.state.pressure <= SAFE_MAX
-          ? 3.2
-          : this.state.pressure < 80
-            ? 1.4
-            : 0.4;
-      this.state.sterilization = Math.min(
-        100,
-        this.state.sterilization + rate * dt
-      );
     }
 
     this._updateHUD(nearest);

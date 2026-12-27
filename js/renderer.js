@@ -14,6 +14,7 @@ export class Renderer {
     ctx.clearRect(0, 0, width, height);
 
     environment.render(ctx, state.elapsed);
+    this._drawAutoclaveNodes(state);
     this._drawInteractables(state);
     this._drawSteamPuffs(state.steamPuffs);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
@@ -55,6 +56,101 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawAutoclaveNodes(state) {
+    if (!state.nodes) return;
+    const { ctx } = this;
+    const valveById = {};
+    for (const item of state.interactables) {
+      if (item.type === "valve") valveById[item.id] = item;
+    }
+
+    ctx.save();
+    for (const node of state.nodes) {
+      // Draw steam conduit pipes connecting valves to this autoclave node
+      for (const vid of node.valveIds) {
+        const valve = valveById[vid];
+        if (!valve) continue;
+        const flow = valve.openLevel || 0;
+
+        ctx.strokeStyle = "#262333";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(valve.x, valve.y);
+        ctx.lineTo(node.x, node.y);
+        ctx.stroke();
+
+        // Animated steam stream pulse inside the pipe
+        ctx.strokeStyle =
+          flow > 0.05
+            ? `rgba(122, 209, 255, ${(0.25 + flow * 0.65).toFixed(2)})`
+            : "rgba(120, 108, 145, 0.2)";
+        ctx.lineWidth = flow > 0.05 ? 3 : 1.5;
+        if (flow > 0.05) {
+          ctx.setLineDash([8, 8]);
+          ctx.lineDashOffset = -state.elapsed * (40 + flow * 70);
+        }
+        ctx.beginPath();
+        ctx.moveTo(valve.x, valve.y);
+        ctx.lineTo(node.x, node.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Draw node housing
+      const x = node.x - node.width / 2;
+      const y = node.y - node.height / 2;
+      const isComplete = node.trayComplete;
+      const hasFlow = node.steamFlow > 0.05;
+
+      ctx.fillStyle = "#14131c";
+      ctx.strokeStyle = isComplete
+        ? "#58cc94"
+        : hasFlow
+          ? "#7ad1ff"
+          : "rgba(159, 111, 214, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(x, y, node.width, node.height);
+      ctx.strokeRect(x, y, node.width, node.height);
+
+      // Sealed sterilization tray slot inside the node
+      const trayPad = 8;
+      const trayX = x + trayPad;
+      const trayY = y + 20;
+      const trayW = node.width - trayPad * 2;
+      const trayH = node.height - 32;
+
+      ctx.fillStyle = "#0b0a10";
+      ctx.strokeStyle = node.traySealed
+        ? "rgba(214, 198, 250, 0.45)"
+        : "rgba(217, 140, 63, 0.6)";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(trayX, trayY, trayW, trayH);
+      ctx.strokeRect(trayX, trayY, trayW, trayH);
+
+      // Tray sterilization fill rising from bottom
+      const fillH = (node.trayProgress / 100) * (trayH - 2);
+      if (fillH > 0) {
+        ctx.fillStyle = isComplete
+          ? "rgba(88, 204, 148, 0.72)"
+          : "rgba(122, 209, 255, 0.55)";
+        ctx.fillRect(trayX + 1, trayY + trayH - 1 - fillH, trayW - 2, fillH);
+      }
+
+      // Node label & percentage
+      ctx.font = "10px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = isComplete ? "#6fe0aa" : "rgba(230, 227, 234, 0.9)";
+      ctx.fillText(node.label, node.x, y + 13);
+      ctx.fillText(
+        isComplete ? "READY" : `${Math.round(node.trayProgress)}%`,
+        node.x,
+        y + node.height + 14
+      );
+    }
     ctx.restore();
   }
 
@@ -235,7 +331,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 6 // ${state.mode.toUpperCase()}`,
+      `PHASE 7 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );
