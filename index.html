@@ -17,17 +17,50 @@
       <div class="crt-overlay" aria-hidden="true"></div>
       <div class="vignette-overlay" aria-hidden="true"></div>
 
-      <!-- Minimal HUD shell (visible while playing) -->
+      <!-- Game HUD (visible while playing) -->
       <div id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
-        <div class="hud-group">
-          <span class="hud-label">PRESSURE</span>
-          <span id="hud-pressure" class="hud-value">0.0 PSI</span>
+        <div class="hud-top-bar">
+          <div class="hud-group hud-level">
+            <span class="hud-label">LEVEL</span>
+            <span id="hud-level" class="hud-value">01</span>
+          </div>
+
+          <div class="hud-group hud-meter">
+            <div class="hud-meter-header">
+              <span class="hud-label">PRESSURE</span>
+              <span id="hud-pressure" class="hud-value">12.4 PSI</span>
+            </div>
+            <div class="hud-bar-track" aria-hidden="true">
+              <div id="hud-pressure-bar" class="hud-bar-fill"></div>
+            </div>
+          </div>
+
+          <div class="hud-group">
+            <span class="hud-label">STEAM</span>
+            <span id="hud-steam" class="hud-value">NOMINAL</span>
+          </div>
+
+          <div class="hud-group hud-meter">
+            <div class="hud-meter-header">
+              <span class="hud-label">STERILIZATION</span>
+              <span id="hud-sterilization" class="hud-value">0%</span>
+            </div>
+            <div class="hud-bar-track" aria-hidden="true">
+              <div id="hud-sterilization-bar" class="hud-bar-fill is-sterilize"></div>
+            </div>
+          </div>
+
+          <div class="hud-group">
+            <span class="hud-label">CHAMBER</span>
+            <span id="hud-chamber" class="hud-value">SEALED</span>
+          </div>
+
+          <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc)">II</button>
         </div>
-        <div class="hud-group">
-          <span class="hud-label">CHAMBER</span>
-          <span id="hud-chamber" class="hud-value">SEALED</span>
+
+        <div id="hud-instruction" class="hud-instruction">
+          WASD / Arrows: Move &nbsp;•&nbsp; Mouse: Aim &nbsp;•&nbsp; E / Click: Open Valves &amp; Toggle Seal
         </div>
-        <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc)">II</button>
       </div>
 
       <!-- Title Screen Overlay -->

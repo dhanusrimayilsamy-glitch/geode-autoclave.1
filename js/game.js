@@ -239,16 +239,83 @@ export class Game {
 
     if (openValves > 0) {
       this.state.chamberStatus = "VENTING";
+      this.state.steamStatus = `VENTING (${openValves}/4)`;
     } else if (this.state.chamberSealed) {
       this.state.chamberStatus = "SEALED";
+      this.state.steamStatus =
+        this.state.pressure > 75
+          ? "CRITICAL"
+          : this.state.pressure > 50
+            ? "PRESSURIZING"
+            : "NOMINAL";
     } else {
       this.state.chamberStatus = "UNSEALED";
+      this.state.steamStatus = "IDLE";
     }
 
-    this.ui.pressureValue.textContent = `${this.state.pressure.toFixed(1)} PSI`;
-    this.ui.chamberValue.textContent = this.state.chamberStatus;
+    // Sterilization advances while the chamber is sealed and pressurized
+    if (this.state.chamberSealed && this.state.pressure >= 10) {
+      const rate = this.state.pressure > 75 ? 1.8 : 2.6;
+      this.state.sterilization = Math.min(
+        100,
+        this.state.sterilization + rate * dt
+      );
+    }
+
+    this._updateHUD(nearest);
 
     this.input.endFrame();
+  }
+
+  _updateHUD(nearest) {
+    const { pressure, sterilization, steamStatus, chamberStatus, level } =
+      this.state;
+
+    this.ui.levelValue.textContent = String(level).padStart(2, "0");
+    this.ui.pressureValue.textContent = `${pressure.toFixed(1)} PSI`;
+    this.ui.pressureBar.style.width = `${Math.min(100, Math.max(0, pressure))}%`;
+
+    const isDanger = pressure >= 75;
+    const isWarn = !isDanger && pressure >= 50;
+    this.ui.pressureValue.classList.toggle("is-danger", isDanger);
+    this.ui.pressureValue.classList.toggle("is-warning", isWarn);
+    this.ui.pressureBar.classList.toggle("is-danger", isDanger);
+    this.ui.pressureBar.classList.toggle("is-warning", isWarn);
+
+    this.ui.steamValue.textContent = steamStatus;
+    this.ui.steamValue.classList.toggle(
+      "is-active",
+      steamStatus.startsWith("VENTING")
+    );
+    this.ui.steamValue.classList.toggle("is-danger", steamStatus === "CRITICAL");
+    this.ui.steamValue.classList.toggle(
+      "is-warning",
+      steamStatus === "PRESSURIZING"
+    );
+
+    const pct = Math.round(sterilization);
+    this.ui.sterilizationValue.textContent = `${pct}%`;
+    this.ui.sterilizationBar.style.width = `${pct}%`;
+
+    this.ui.chamberValue.textContent = chamberStatus;
+
+    if (nearest) {
+      const action =
+        nearest.type === "valve"
+          ? nearest.open
+            ? `close ${nearest.label}`
+            : `open ${nearest.label}`
+          : nearest.active
+            ? "unseal the chamber"
+            : "seal the chamber";
+      this.ui.instructionValue.textContent = `Press E or Click to ${action}`;
+    } else if (pressure >= 75) {
+      this.ui.instructionValue.textContent =
+        "WARNING: High pressure! Open a steam valve to vent.";
+    } else {
+      this.ui.instructionValue.textContent =
+        "WASD / Arrows: Move  •  Mouse: Aim  •  E / Click: Interact  •  Esc / P: Pause";
+    }
   }
 
   _interactWith(item) {
@@ -265,7 +332,6 @@ export class Game {
     this.ui.titleScreen.classList.toggle("hidden", mode !== GAME_MODES.TITLE);
     this.ui.pauseScreen.classList.toggle("hidden", mode !== GAME_MODES.PAUSED);
     this.ui.hudOverlay.classList.toggle("hidden", mode === GAME_MODES.TITLE);
-    this.ui.chamberValue.textContent = this.state.chamberStatus;
-    this.ui.pressureValue.textContent = `${this.state.pressure.toFixed(1)} PSI`;
+    this._updateHUD(null);
   }
 }

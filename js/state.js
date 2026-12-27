@@ -14,7 +14,10 @@ export function createInitialState() {
   return {
     mode: GAME_MODES.TITLE,
     elapsed: 0,
+    level: 1,
     pressure: 12.4,
+    sterilization: 0,
+    steamStatus: "NOMINAL",
     chamberStatus: "SEALED",
     chamberSealed: true,
     nearbyInteractableId: null,

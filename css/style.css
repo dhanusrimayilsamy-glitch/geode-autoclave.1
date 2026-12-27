@@ -87,34 +87,107 @@ body {
 /* HUD */
 .hud-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 14px 20px;
-  background: linear-gradient(to bottom, rgba(5, 5, 7, 0.8), transparent);
+  flex-direction: column;
+  justify-content: space-between;
   pointer-events: none;
   z-index: 5;
+}
+
+.hud-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 18px;
+  background: linear-gradient(to bottom, rgba(5, 5, 8, 0.88) 0%, rgba(5, 5, 8, 0.45) 75%, transparent 100%);
+  border-bottom: 1px solid rgba(159, 111, 214, 0.14);
 }
 
 .hud-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 72px;
+}
+
+.hud-level {
+  min-width: 48px;
+}
+
+.hud-meter {
+  min-width: 148px;
+}
+
+.hud-meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .hud-label {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   letter-spacing: 0.16em;
   color: var(--text-muted);
 }
 
 .hud-value {
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   letter-spacing: 0.08em;
   color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.hud-value.is-warning {
+  color: #e6a952;
+}
+
+.hud-value.is-danger {
+  color: #eb636a;
+}
+
+.hud-value.is-active {
+  color: #88d6ff;
+}
+
+.hud-bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(159, 111, 214, 0.28);
+  overflow: hidden;
+}
+
+.hud-bar-fill {
+  height: 100%;
+  width: 12%;
+  background: linear-gradient(90deg, #6f4fa8 0%, #9f6fd6 100%);
+  transition: width 0.12s linear, background 0.2s ease;
+}
+
+.hud-bar-fill.is-warning {
+  background: linear-gradient(90deg, #b8732a 0%, #e6a952 100%);
+}
+
+.hud-bar-fill.is-danger {
+  background: linear-gradient(90deg, #9c2f36 0%, #e05259 100%);
+}
+
+.hud-bar-fill.is-sterilize {
+  background: linear-gradient(90deg, #3c7ea6 0%, #7ad1ff 100%);
+}
+
+.hud-instruction {
+  align-self: center;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: rgba(230, 227, 234, 0.82);
+  background: rgba(8, 7, 13, 0.72);
+  border: 1px solid rgba(159, 111, 214, 0.22);
+  text-align: center;
 }
 
 .hud-btn {
