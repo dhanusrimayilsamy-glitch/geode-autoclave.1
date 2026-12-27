@@ -250,11 +250,34 @@ export class Game {
       }
     }
 
+    for (const bumper of this.state.bumpers) {
+      bumper.hitGlow = Math.max(0, bumper.hitGlow - dt * 2.5);
+    }
+
     for (let i = this.state.steamPuffs.length - 1; i >= 0; i--) {
       const puff = this.state.steamPuffs[i];
       puff.life += dt;
       puff.x += puff.vx * dt;
       puff.y += puff.vy * dt;
+
+      // Reflect steam puffs off angled bumper walls
+      for (const bumper of this.state.bumpers) {
+        const dx = puff.x - bumper.x;
+        const dy = puff.y - bumper.y;
+        const cos = Math.cos(bumper.angle);
+        const sin = Math.sin(bumper.angle);
+        const along = dx * cos + dy * sin;
+        const perp = -dx * sin + dy * cos;
+        if (Math.abs(along) <= bumper.halfLen && Math.abs(perp) < puff.r + 5) {
+          const nx = -sin;
+          const ny = cos;
+          const dot = puff.vx * nx + puff.vy * ny;
+          puff.vx -= 2 * dot * nx;
+          puff.vy -= 2 * dot * ny;
+          bumper.hitGlow = 1;
+        }
+      }
+
       puff.vx *= Math.exp(-1.8 * dt);
       puff.vy *= Math.exp(-1.8 * dt);
       puff.r += dt * 12;

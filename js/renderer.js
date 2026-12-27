@@ -15,6 +15,7 @@ export class Renderer {
 
     environment.render(ctx, state.elapsed);
     this._drawAutoclaveNodes(state);
+    this._drawBumperWalls(state);
     this._drawInteractables(state);
     this._drawSteamPuffs(state.steamPuffs);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
@@ -69,32 +70,36 @@ export class Renderer {
 
     ctx.save();
     for (const node of state.nodes) {
-      // Draw steam conduit pipes connecting valves to this autoclave node
+      // Draw indirect steam rebound paths (valve → angled bumper → node)
       for (const vid of node.valveIds) {
         const valve = valveById[vid];
         if (!valve) continue;
+        const bumper = (state.bumpers || []).find((b) => b.valveId === vid);
         const flow = valve.openLevel || 0;
 
         ctx.strokeStyle = "#262333";
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 7;
         ctx.lineCap = "round";
+        ctx.lineJoin = "round";
         ctx.beginPath();
         ctx.moveTo(valve.x, valve.y);
+        if (bumper) ctx.lineTo(bumper.x, bumper.y);
         ctx.lineTo(node.x, node.y);
         ctx.stroke();
 
-        // Animated steam stream pulse inside the pipe
+        // Animated indirect steam pulse rebounding off the bumper into the node
         ctx.strokeStyle =
           flow > 0.05
-            ? `rgba(122, 209, 255, ${(0.25 + flow * 0.65).toFixed(2)})`
+            ? `rgba(122, 209, 255, ${(0.28 + flow * 0.65).toFixed(2)})`
             : "rgba(120, 108, 145, 0.2)";
         ctx.lineWidth = flow > 0.05 ? 3 : 1.5;
         if (flow > 0.05) {
           ctx.setLineDash([8, 8]);
-          ctx.lineDashOffset = -state.elapsed * (40 + flow * 70);
+          ctx.lineDashOffset = -state.elapsed * (42 + flow * 72);
         }
         ctx.beginPath();
         ctx.moveTo(valve.x, valve.y);
+        if (bumper) ctx.lineTo(bumper.x, bumper.y);
         ctx.lineTo(node.x, node.y);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -156,6 +161,52 @@ export class Renderer {
         node.x,
         y + node.height + 14
       );
+    }
+    ctx.restore();
+  }
+
+  _drawBumperWalls(state) {
+    if (!state.bumpers) return;
+    const { ctx } = this;
+    const valveById = {};
+    for (const item of state.interactables) {
+      if (item.type === "valve") valveById[item.id] = item;
+    }
+
+    ctx.save();
+    for (const b of state.bumpers) {
+      const valve = valveById[b.valveId];
+      const activeFlow = valve ? valve.openLevel : 0;
+      const glow = Math.max(b.hitGlow || 0, activeFlow);
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+
+      // Subtle glow aura when steam rebounds off the deflector
+      if (glow > 0.05) {
+        ctx.shadowColor = "rgba(122, 209, 255, 0.8)";
+        ctx.shadowBlur = 10 + glow * 10;
+      }
+
+      // Angled steel deflector plate
+      ctx.fillStyle = "#202430";
+      ctx.strokeStyle =
+        glow > 0.05 ? "#8be0ff" : "rgba(180, 165, 205, 0.6)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-b.halfLen, -5, b.halfLen * 2, 10);
+      ctx.strokeRect(-b.halfLen, -5, b.halfLen * 2, 10);
+
+      // Specular reflective inner edge
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = `rgba(210, 240, 255, ${(0.25 + glow * 0.65).toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-b.halfLen + 4, 0);
+      ctx.lineTo(b.halfLen - 4, 0);
+      ctx.stroke();
+
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -337,7 +388,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 8 // ${state.mode.toUpperCase()}`,
+      `PHASE 9 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );

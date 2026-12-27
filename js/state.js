@@ -66,6 +66,12 @@ export function createInitialState() {
         sterilizing: false,
       },
     ],
+    bumpers: [
+      { id: "bumper_nw", valveId: "valve_nw", nodeId: "node_a", x: cx - 220, y: cy - 36, halfLen: 26, angle: Math.PI * 0.25, hitGlow: 0 },
+      { id: "bumper_sw", valveId: "valve_sw", nodeId: "node_a", x: cx - 220, y: cy + 36, halfLen: 26, angle: -Math.PI * 0.25, hitGlow: 0 },
+      { id: "bumper_ne", valveId: "valve_ne", nodeId: "node_b", x: cx + 220, y: cy - 36, halfLen: 26, angle: -Math.PI * 0.25, hitGlow: 0 },
+      { id: "bumper_se", valveId: "valve_se", nodeId: "node_b", x: cx + 220, y: cy + 36, halfLen: 26, angle: Math.PI * 0.25, hitGlow: 0 },
+    ],
     interactables: [
       {
         id: "valve_nw",
