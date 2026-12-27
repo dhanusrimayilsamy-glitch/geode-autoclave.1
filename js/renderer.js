@@ -14,6 +14,8 @@ export class Renderer {
     ctx.clearRect(0, 0, width, height);
 
     environment.render(ctx, state.elapsed);
+    this._drawInteractables(state);
+    this._drawSteamPuffs(state.steamPuffs);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
     this._drawPlaceholderPlayer(state.player);
     this._drawDebugWatermark(width, height, state);
@@ -56,11 +58,113 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawInteractables(state) {
+    const { ctx } = this;
+    for (const item of state.interactables) {
+      const isNearby = item.id === state.nearbyInteractableId;
+
+      ctx.save();
+      ctx.translate(item.x, item.y);
+
+      if (isNearby) {
+        ctx.strokeStyle = "rgba(194, 155, 240, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, item.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (item.type === "valve") {
+        // Valve housing
+        ctx.fillStyle = "#1c1a24";
+        ctx.strokeStyle = item.open ? "#7ad1ff" : "rgba(180, 165, 200, 0.55)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rotating wheel spokes
+        ctx.rotate(item.rotation);
+        ctx.strokeStyle = item.open ? "#9ae0ff" : "#8b7da0";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * (item.radius - 2), Math.sin(a) * (item.radius - 2));
+          ctx.stroke();
+        }
+      } else if (item.type === "console") {
+        ctx.fillStyle = "#181c24";
+        ctx.strokeStyle = item.active ? "#c29bf0" : "#d98c3f";
+        ctx.lineWidth = 2;
+        ctx.fillRect(-16, -11, 32, 22);
+        ctx.strokeRect(-16, -11, 32, 22);
+
+        // Status LED
+        ctx.fillStyle = item.active ? "#b482f0" : "#e39542";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (isNearby) {
+        ctx.rotate(-(item.rotation || 0));
+        ctx.font = "10px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(230, 227, 234, 0.9)";
+        const action =
+          item.type === "valve"
+            ? item.open
+              ? "CLOSE"
+              : "OPEN"
+            : item.active
+              ? "UNSEAL"
+              : "SEAL";
+        ctx.fillText(`[E / CLICK] ${action}`, 0, -item.radius - 14);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawSteamPuffs(puffs) {
+    if (!puffs || puffs.length === 0) return;
+    const { ctx } = this;
+    ctx.save();
+    for (const p of puffs) {
+      const alpha = (1 - p.life / p.maxLife) * 0.32;
+      ctx.fillStyle = `rgba(210, 232, 248, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _drawPlaceholderPlayer(player) {
     const { ctx } = this;
 
     ctx.save();
-    // Subtle headlamp / aura glow against the dark hollow
+    // Directional headlamp cone toward mouse / facing direction
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.facing);
+    const cone = ctx.createRadialGradient(0, 0, 6, 0, 0, 150);
+    cone.addColorStop(0, "rgba(232, 224, 245, 0.24)");
+    cone.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 150, -0.42, 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Soft personal aura
     const aura = ctx.createRadialGradient(
       player.x,
       player.y,
@@ -69,7 +173,7 @@ export class Renderer {
       player.y,
       68
     );
-    aura.addColorStop(0, "rgba(232, 224, 245, 0.2)");
+    aura.addColorStop(0, "rgba(232, 224, 245, 0.16)");
     aura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -95,7 +199,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 2 // ${state.mode.toUpperCase()}`,
+      `PHASE 3 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );

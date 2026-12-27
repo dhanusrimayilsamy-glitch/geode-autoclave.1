@@ -87,39 +87,177 @@ export class Game {
   }
 
   _update(dt) {
-    if (this.state.mode !== GAME_MODES.PLAYING) return;
+    if (this.state.mode !== GAME_MODES.PLAYING) {
+      this.input.endFrame();
+      return;
+    }
 
     this.state.elapsed += dt;
 
-    // Basic placeholder movement to verify input + loop wiring
+    // 1. Smooth acceleration-based keyboard movement
     const { player } = this.state;
-    let dx = 0;
-    let dy = 0;
+    let ix = 0;
+    let iy = 0;
 
-    if (this.input.isDown("KeyW", "ArrowUp")) dy -= 1;
-    if (this.input.isDown("KeyS", "ArrowDown")) dy += 1;
-    if (this.input.isDown("KeyA", "ArrowLeft")) dx -= 1;
-    if (this.input.isDown("KeyD", "ArrowRight")) dx += 1;
+    if (this.input.isDown("KeyW", "ArrowUp")) iy -= 1;
+    if (this.input.isDown("KeyS", "ArrowDown")) iy += 1;
+    if (this.input.isDown("KeyA", "ArrowLeft")) ix -= 1;
+    if (this.input.isDown("KeyD", "ArrowRight")) ix += 1;
 
-    if (dx !== 0 && dy !== 0) {
+    if (ix !== 0 && iy !== 0) {
       const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
+      ix *= inv;
+      iy *= inv;
     }
 
-    const clamped = this.environment.clampToHollow(
-      player.x + dx * player.speed * dt,
-      player.y + dy * player.speed * dt,
-      player.radius
-    );
+    if (ix !== 0 || iy !== 0) {
+      player.vx += ix * player.accel * dt;
+      player.vy += iy * player.accel * dt;
+    } else {
+      const damping = Math.exp(-player.friction * dt);
+      player.vx *= damping;
+      player.vy *= damping;
+      if (Math.hypot(player.vx, player.vy) < 1) {
+        player.vx = 0;
+        player.vy = 0;
+      }
+    }
+
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.speed) {
+      const scale = player.speed / speed;
+      player.vx *= scale;
+      player.vy *= scale;
+    }
+
+    let nextX = player.x + player.vx * dt;
+    let nextY = player.y + player.vy * dt;
+
+    // Keep outside the central autoclave core
+    const cx = this.canvas.width / 2;
+    const cy = this.canvas.height / 2;
+    const coreMinDist = 48 + player.radius;
+    const cdx = nextX - cx;
+    const cdy = nextY - cy;
+    const cdist = Math.hypot(cdx, cdy);
+    if (cdist < coreMinDist && cdist > 0.001) {
+      nextX = cx + (cdx / cdist) * coreMinDist;
+      nextY = cy + (cdy / cdist) * coreMinDist;
+    }
+
+    const clamped = this.environment.clampToHollow(nextX, nextY, player.radius);
     player.x = clamped.x;
     player.y = clamped.y;
 
+    // 2. Smooth facing toward mouse cursor (or movement direction)
+    let targetAngle = player.facing;
+    if (this.input.pointer.inside) {
+      targetAngle = Math.atan2(
+        this.input.pointer.y - player.y,
+        this.input.pointer.x - player.x
+      );
+    } else if (speed > 8) {
+      targetAngle = Math.atan2(player.vy, player.vx);
+    }
+    const deltaAngle =
+      Math.atan2(
+        Math.sin(targetAngle - player.facing),
+        Math.cos(targetAngle - player.facing)
+      );
+    player.facing += deltaAngle * Math.min(1, dt * 12);
+
+    // 3. Find nearest interactable within reach
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const item of this.state.interactables) {
+      const d = Math.hypot(item.x - player.x, item.y - player.y);
+      if (d <= item.interactRange && d < bestDist) {
+        bestDist = d;
+        nearest = item;
+      }
+    }
+    this.state.nearbyInteractableId = nearest ? nearest.id : null;
+
+    // 4. Handle E/Space or direct mouse click interaction
+    const pressedInteract = this.input.consumePress("KeyE", "Space");
+    const clicked = this.input.consumeClick();
+
+    if (pressedInteract && nearest) {
+      this._interactWith(nearest);
+    } else if (clicked && nearest) {
+      const ptrDist = Math.hypot(
+        this.input.pointer.x - nearest.x,
+        this.input.pointer.y - nearest.y
+      );
+      if (ptrDist <= nearest.radius + 22) {
+        this._interactWith(nearest);
+      }
+    }
+
+    // 5. Update valves, steam puffs, and pressure
+    let openValves = 0;
+    for (const item of this.state.interactables) {
+      if (item.type === "valve") {
+        if (item.open) {
+          openValves += 1;
+          item.rotation += dt * 4.5;
+          if (Math.random() < dt * 10) {
+            this.state.steamPuffs.push({
+              x: item.x + (Math.random() - 0.5) * 8,
+              y: item.y + (Math.random() - 0.5) * 8,
+              vx: (Math.random() - 0.5) * 26,
+              vy: -22 - Math.random() * 24,
+              r: 4 + Math.random() * 5,
+              life: 0,
+              maxLife: 0.7 + Math.random() * 0.4,
+            });
+          }
+        }
+      }
+    }
+
+    for (let i = this.state.steamPuffs.length - 1; i >= 0; i--) {
+      const puff = this.state.steamPuffs[i];
+      puff.life += dt;
+      puff.x += puff.vx * dt;
+      puff.y += puff.vy * dt;
+      puff.r += dt * 10;
+      if (puff.life >= puff.maxLife) {
+        this.state.steamPuffs.splice(i, 1);
+      }
+    }
+
     this.environment.update(dt);
 
-    // Subtle ambient pressure drift for HUD feedback
-    this.state.pressure = 12.4 + Math.sin(this.state.elapsed * 0.9) * 0.6;
+    // Pressure responds to sealed state & open steam valves
+    const baseDrift = this.state.chamberSealed ? 0.55 : -0.15;
+    const venting = openValves * 0.65;
+    this.state.pressure = Math.min(
+      99.9,
+      Math.max(0.0, this.state.pressure + (baseDrift - venting) * dt)
+    );
+
+    if (openValves > 0) {
+      this.state.chamberStatus = "VENTING";
+    } else if (this.state.chamberSealed) {
+      this.state.chamberStatus = "SEALED";
+    } else {
+      this.state.chamberStatus = "UNSEALED";
+    }
+
     this.ui.pressureValue.textContent = `${this.state.pressure.toFixed(1)} PSI`;
+    this.ui.chamberValue.textContent = this.state.chamberStatus;
+
+    this.input.endFrame();
+  }
+
+  _interactWith(item) {
+    if (item.type === "valve") {
+      item.open = !item.open;
+    } else if (item.type === "console") {
+      this.state.chamberSealed = !this.state.chamberSealed;
+      item.active = this.state.chamberSealed;
+    }
   }
 
   _syncUI() {
