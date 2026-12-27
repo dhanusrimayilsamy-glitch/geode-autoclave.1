@@ -75,6 +75,10 @@ export class Game {
       }
     } else if (event.code === "Enter" && this.state.mode === GAME_MODES.TITLE) {
       this.start();
+    } else if (event.code === "Enter" && this.state.levelComplete && this.state.level === 1) {
+      this.state = createInitialState(2);
+      this.state.mode = GAME_MODES.PLAYING;
+      this._syncUI();
     }
   }
 
@@ -389,9 +393,13 @@ export class Game {
     );
     this.audio.update(dt, this.state.horrorTension, totalVentFlow);
 
-    // 6. Two-node autoclave steam routing & sealed tray sterilization
+    // 6. Two/three-node autoclave steam routing & sealed tray sterilization
     const { MIN, SAFE_MIN, SAFE_MAX, MAX } = CONFIG.PRESSURE;
-    const baseDrift = this.state.chamberSealed ? 1.8 : -0.6;
+    const baseDrift = this.state.chamberSealed
+      ? this.state.level >= 2
+        ? 2.25
+        : 1.8
+      : -0.6;
     const venting = totalVentFlow * 1.45;
     this.state.pressure = Math.min(
       MAX,
@@ -520,7 +528,9 @@ export class Game {
 
     if (this.state.levelComplete) {
       this.ui.instructionValue.textContent =
-        `LEVEL ${String(level).padStart(2, "0")} COMPLETE — Both trays sterilized!`;
+        this.state.level === 1
+          ? "LEVEL 01 COMPLETE — Press ENTER to advance to Level 02!"
+          : "LEVEL 02 COMPLETE — All autoclave trays sterilized!";
     } else if (nearest) {
       if (nearest.type === "valve") {
         const vpct = Math.round(nearest.openLevel * 100);
