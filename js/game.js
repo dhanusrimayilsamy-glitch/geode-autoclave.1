@@ -279,6 +279,9 @@ export class Game {
       if (item.type === "valve") valveById[item.id] = item;
     }
 
+    const inSafeBand =
+      this.state.pressure >= SAFE_MIN && this.state.pressure <= SAFE_MAX;
+
     let nodeProgressSum = 0;
     for (const node of this.state.nodes) {
       let flow = 0;
@@ -288,19 +291,28 @@ export class Game {
       // Normalize 0..2 valves into 0..1 flow indicator
       node.steamFlow = Math.min(1, flow / 2);
 
-      // Process sealed sterilization tray when steam enters the node & chamber is sealed
-      if (node.traySealed && !node.trayComplete && this.state.chamberSealed && this.state.pressure >= SAFE_MIN) {
-        const pressureMult =
-          this.state.pressure <= SAFE_MAX
-            ? 1.0
-            : this.state.pressure < 80
-              ? 0.55
-              : 0.25;
-        const steamMult = 0.25 + node.steamFlow * 1.4;
-        const rate = 2.6 * pressureMult * steamMult;
-        node.trayProgress = Math.min(100, node.trayProgress + rate * dt);
-        if (node.trayProgress >= 100) {
+      // Process sealed sterilization tray ONLY while pressure stays inside the safe band
+      if (node.traySealed && !node.trayComplete) {
+        if (this.state.chamberSealed && inSafeBand) {
+          const steamBoost = 1 + node.steamFlow * 0.4;
+          node.safeHoldTime = Math.min(
+            node.requiredDuration,
+            node.safeHoldTime + dt * steamBoost
+          );
+          node.sterilizing = true;
+        } else {
+          node.sterilizing = false;
+          node.safeHoldTime = Math.max(
+            0,
+            node.safeHoldTime - CONFIG.STERILIZE.DECAY_RATE * dt
+          );
+        }
+
+        node.trayProgress = (node.safeHoldTime / node.requiredDuration) * 100;
+        if (node.safeHoldTime >= node.requiredDuration) {
+          node.trayProgress = 100;
           node.trayComplete = true;
+          node.sterilizing = false;
         }
       }
       nodeProgressSum += node.trayProgress;

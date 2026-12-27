@@ -19,6 +19,10 @@ export const CONFIG = {
     MAX: 100,
     INITIAL: 24,
   },
+  STERILIZE: {
+    REQUIRED_SECONDS: 12,
+    DECAY_RATE: 0.35,
+  },
   PLAYER: {
     START_X: 480,
     START_Y: 360,

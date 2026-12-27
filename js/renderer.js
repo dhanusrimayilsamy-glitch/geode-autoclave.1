@@ -140,13 +140,19 @@ export class Renderer {
         ctx.fillRect(trayX + 1, trayY + trayH - 1 - fillH, trayW - 2, fillH);
       }
 
-      // Node label & percentage
+      // Node label & sterilization hold duration
       ctx.font = "10px 'Courier New', monospace";
       ctx.textAlign = "center";
-      ctx.fillStyle = isComplete ? "#6fe0aa" : "rgba(230, 227, 234, 0.9)";
+      ctx.fillStyle = isComplete
+        ? "#6fe0aa"
+        : node.sterilizing
+          ? "#8be8ba"
+          : "rgba(230, 227, 234, 0.9)";
       ctx.fillText(node.label, node.x, y + 13);
       ctx.fillText(
-        isComplete ? "READY" : `${Math.round(node.trayProgress)}%`,
+        isComplete
+          ? "STERILIZED"
+          : `${Math.round(node.trayProgress)}% (${node.safeHoldTime.toFixed(1)}s)`,
         node.x,
         y + node.height + 14
       );
@@ -331,7 +337,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 7 // ${state.mode.toUpperCase()}`,
+      `PHASE 8 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );
