@@ -2,6 +2,7 @@ import { CONFIG } from "./config.js";
 import { createInitialState, GAME_MODES } from "./state.js";
 import { InputManager } from "./input.js";
 import { Renderer } from "./renderer.js";
+import { Environment } from "./environment.js";
 
 export class Game {
   constructor(canvas, ui) {
@@ -12,6 +13,7 @@ export class Game {
     this.ui = ui;
     this.state = createInitialState();
     this.input = new InputManager(canvas);
+    this.environment = new Environment(this.canvas.width, this.canvas.height);
     this.renderer = new Renderer(canvas);
 
     this._rafId = null;
@@ -23,7 +25,7 @@ export class Game {
     this.input.attach();
     window.addEventListener("keydown", this._onGlobalKeyDown);
     this._syncUI();
-    this.renderer.render(this.state);
+    this.renderer.render(this.state, this.environment);
 
     this._lastTimestamp = performance.now();
     this._rafId = requestAnimationFrame((ts) => this._loop(ts));
@@ -79,7 +81,7 @@ export class Game {
     this._lastTimestamp = timestamp;
 
     this._update(dt);
-    this.renderer.render(this.state);
+    this.renderer.render(this.state, this.environment);
 
     this._rafId = requestAnimationFrame((ts) => this._loop(ts));
   }
@@ -105,15 +107,15 @@ export class Game {
       dy *= inv;
     }
 
-    const pad = 28 + player.radius + 4;
-    player.x = Math.min(
-      Math.max(player.x + dx * player.speed * dt, pad),
-      this.canvas.width - pad
+    const clamped = this.environment.clampToHollow(
+      player.x + dx * player.speed * dt,
+      player.y + dy * player.speed * dt,
+      player.radius
     );
-    player.y = Math.min(
-      Math.max(player.y + dy * player.speed * dt, pad),
-      this.canvas.height - pad
-    );
+    player.x = clamped.x;
+    player.y = clamped.y;
+
+    this.environment.update(dt);
 
     // Subtle ambient pressure drift for HUD feedback
     this.state.pressure = 12.4 + Math.sin(this.state.elapsed * 0.9) * 0.6;

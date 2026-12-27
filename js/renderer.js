@@ -6,50 +6,17 @@ export class Renderer {
     this.ctx = canvas.getContext("2d");
   }
 
-  render(state) {
+  render(state, environment) {
     const { ctx } = this;
     const width = this.canvas.width;
     const height = this.canvas.height;
 
     ctx.clearRect(0, 0, width, height);
 
-    // Base chamber floor
-    ctx.fillStyle = CONFIG.COLORS.BACKGROUND;
-    ctx.fillRect(0, 0, width, height);
-
-    this._drawChamberGrid(width, height);
-    this._drawChamberBorder(width, height);
+    environment.render(ctx, state.elapsed);
     this._drawAutoclaveCore(width / 2, height / 2, state.elapsed);
     this._drawPlaceholderPlayer(state.player);
     this._drawDebugWatermark(width, height, state);
-  }
-
-  _drawChamberGrid(width, height) {
-    const { ctx } = this;
-    const step = 48;
-
-    ctx.strokeStyle = CONFIG.COLORS.GRID_LINE;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-
-    for (let x = step; x < width; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = step; y < height; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-  }
-
-  _drawChamberBorder(width, height) {
-    const { ctx } = this;
-    const pad = 28;
-
-    ctx.strokeStyle = CONFIG.COLORS.CHAMBER_BORDER;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
   }
 
   _drawAutoclaveCore(cx, cy, elapsed) {
@@ -93,12 +60,28 @@ export class Renderer {
     const { ctx } = this;
 
     ctx.save();
+    // Subtle headlamp / aura glow against the dark hollow
+    const aura = ctx.createRadialGradient(
+      player.x,
+      player.y,
+      4,
+      player.x,
+      player.y,
+      68
+    );
+    aura.addColorStop(0, "rgba(232, 224, 245, 0.2)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 68, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#e6e3ea";
     ctx.beginPath();
     ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(159, 111, 214, 0.7)";
+    ctx.strokeStyle = "rgba(159, 111, 214, 0.75)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(player.x, player.y, player.radius + 4, 0, Math.PI * 2);
@@ -112,7 +95,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 1 // ${state.mode.toUpperCase()}`,
+      `PHASE 2 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );
