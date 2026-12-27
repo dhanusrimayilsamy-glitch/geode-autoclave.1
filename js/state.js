@@ -7,20 +7,23 @@ export const GAME_MODES = {
   GAME_OVER: "game_over",
 };
 
-export function createInitialState() {
+export function createInitialState(level = 1) {
   const cx = CONFIG.CANVAS_WIDTH / 2;
   const cy = CONFIG.CANVAS_HEIGHT / 2;
+  const hazardsActive = level >= 2;
 
   return {
     mode: GAME_MODES.TITLE,
     elapsed: 0,
-    level: 1,
+    level,
+    levelComplete: false,
     pressure: CONFIG.PRESSURE.INITIAL,
     sterilization: 0,
     steamStatus: "NOMINAL",
     chamberStatus: "SEALED",
     chamberSealed: true,
     nearbyInteractableId: null,
+    horrorTension: 0,
     player: {
       x: CONFIG.PLAYER.START_X,
       y: CONFIG.PLAYER.START_Y,
@@ -68,35 +71,37 @@ export function createInitialState() {
     ],
     nearCrystalHazard: false,
     hazardHitFlash: 0,
-    resonantShards: [
-      {
-        id: "shard_n",
-        x: cx,
-        y: cy - 148,
-        radius: 18,
-        warnRange: 78,
-        angle: 0,
-        phase: 0.4,
-      },
-      {
-        id: "shard_sw",
-        x: cx - 156,
-        y: cy + 144,
-        radius: 17,
-        warnRange: 76,
-        angle: -0.6,
-        phase: 2.1,
-      },
-      {
-        id: "shard_se",
-        x: cx + 156,
-        y: cy + 144,
-        radius: 17,
-        warnRange: 76,
-        angle: 0.6,
-        phase: 3.8,
-      },
-    ],
+    resonantShards: hazardsActive
+      ? [
+          {
+            id: "shard_n",
+            x: cx,
+            y: cy - 148,
+            radius: 18,
+            warnRange: 78,
+            angle: 0,
+            phase: 0.4,
+          },
+          {
+            id: "shard_sw",
+            x: cx - 156,
+            y: cy + 144,
+            radius: 17,
+            warnRange: 76,
+            angle: -0.6,
+            phase: 2.1,
+          },
+          {
+            id: "shard_se",
+            x: cx + 156,
+            y: cy + 144,
+            radius: 17,
+            warnRange: 76,
+            angle: 0.6,
+            phase: 3.8,
+          },
+        ]
+      : [],
     bumpers: [
       { id: "bumper_nw", valveId: "valve_nw", nodeId: "node_a", x: cx - 220, y: cy - 36, halfLen: 26, angle: Math.PI * 0.25, hitGlow: 0 },
       { id: "bumper_sw", valveId: "valve_sw", nodeId: "node_a", x: cx - 220, y: cy + 36, halfLen: 26, angle: -Math.PI * 0.25, hitGlow: 0 },

@@ -447,6 +447,13 @@ export class Game {
         ? nodeProgressSum / this.state.nodes.length
         : 0;
 
+    if (
+      this.state.nodes.length > 0 &&
+      this.state.nodes.every((n) => n.trayComplete)
+    ) {
+      this.state.levelComplete = true;
+    }
+
     if (openValves > 0) {
       this.state.chamberStatus = "VENTING";
       this.state.steamStatus = `VENTING (${openValves}/4)`;
@@ -511,7 +518,10 @@ export class Game {
 
     this.ui.chamberValue.textContent = chamberStatus;
 
-    if (nearest) {
+    if (this.state.levelComplete) {
+      this.ui.instructionValue.textContent =
+        `LEVEL ${String(level).padStart(2, "0")} COMPLETE — Both trays sterilized!`;
+    } else if (nearest) {
       if (nearest.type === "valve") {
         const vpct = Math.round(nearest.openLevel * 100);
         this.ui.instructionValue.textContent = `${nearest.label} (${vpct}%)  •  E/Click: Toggle  •  Q/R or Scroll: Rotate`;
@@ -531,6 +541,12 @@ export class Game {
     } else if (isLow && !this.state.chamberSealed) {
       this.ui.instructionValue.textContent =
         "Chamber unsealed. Interact with the SEAL CONSOLE to build pressure.";
+    } else if (this.state.level === 1 && isLow) {
+      this.ui.instructionValue.textContent =
+        "LEVEL 1: Keep the chamber SEALED until pressure enters 30–65 PSI.";
+    } else if (this.state.level === 1 && isSafe) {
+      this.ui.instructionValue.textContent =
+        "LEVEL 1: Great! Hold 30–65 PSI and open a valve (E/Click) to keep trays sterilizing.";
     } else {
       this.ui.instructionValue.textContent =
         "Keep pressure in the SAFE 30–65 PSI zone to sterilize at max speed.";
