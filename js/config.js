@@ -12,6 +12,13 @@ export const CONFIG = {
     CORE_STROKE: "#c29bf0",
     TEXT_MUTED: "rgba(230, 227, 234, 0.45)",
   },
+  PRESSURE: {
+    MIN: 0,
+    SAFE_MIN: 30,
+    SAFE_MAX: 65,
+    MAX: 100,
+    INITIAL: 24,
+  },
   PLAYER: {
     START_X: 480,
     START_Y: 360,

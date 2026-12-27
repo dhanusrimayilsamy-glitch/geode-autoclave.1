@@ -266,11 +266,12 @@ export class Game {
     this.environment.update(dt);
 
     // Pressure responds to sealed state & proportional steam venting
-    const baseDrift = this.state.chamberSealed ? 0.65 : -0.15;
-    const venting = totalVentFlow * 0.9;
+    const { MIN, SAFE_MIN, SAFE_MAX, MAX } = CONFIG.PRESSURE;
+    const baseDrift = this.state.chamberSealed ? 1.8 : -0.6;
+    const venting = totalVentFlow * 1.45;
     this.state.pressure = Math.min(
-      99.9,
-      Math.max(0.0, this.state.pressure + (baseDrift - venting) * dt)
+      MAX,
+      Math.max(MIN, this.state.pressure + (baseDrift - venting) * dt)
     );
 
     if (openValves > 0) {
@@ -279,19 +280,26 @@ export class Game {
     } else if (this.state.chamberSealed) {
       this.state.chamberStatus = "SEALED";
       this.state.steamStatus =
-        this.state.pressure > 75
+        this.state.pressure >= 80
           ? "CRITICAL"
-          : this.state.pressure > 50
-            ? "PRESSURIZING"
-            : "NOMINAL";
+          : this.state.pressure > SAFE_MAX
+            ? "OVERPRESSURE"
+            : this.state.pressure >= SAFE_MIN
+              ? "SAFE FLOW"
+              : "LOW STEAM";
     } else {
       this.state.chamberStatus = "UNSEALED";
       this.state.steamStatus = "IDLE";
     }
 
-    // Sterilization advances while the chamber is sealed and pressurized
-    if (this.state.chamberSealed && this.state.pressure >= 10) {
-      const rate = this.state.pressure > 75 ? 1.8 : 2.6;
+    // Sterilization advances fastest in the safe pressure range (30–65 PSI)
+    if (this.state.chamberSealed && this.state.pressure >= SAFE_MIN) {
+      const rate =
+        this.state.pressure <= SAFE_MAX
+          ? 3.2
+          : this.state.pressure < 80
+            ? 1.4
+            : 0.4;
       this.state.sterilization = Math.min(
         100,
         this.state.sterilization + rate * dt
@@ -306,17 +314,25 @@ export class Game {
   _updateHUD(nearest) {
     const { pressure, sterilization, steamStatus, chamberStatus, level } =
       this.state;
+    const { MIN, SAFE_MIN, SAFE_MAX, MAX } = CONFIG.PRESSURE;
 
     this.ui.levelValue.textContent = String(level).padStart(2, "0");
     this.ui.pressureValue.textContent = `${pressure.toFixed(1)} PSI`;
-    this.ui.pressureBar.style.width = `${Math.min(100, Math.max(0, pressure))}%`;
+    const pctPressure = ((pressure - MIN) / (MAX - MIN)) * 100;
+    this.ui.pressureBar.style.width = `${Math.min(100, Math.max(0, pctPressure))}%`;
 
-    const isDanger = pressure >= 75;
-    const isWarn = !isDanger && pressure >= 50;
+    const isDanger = pressure >= 80;
+    const isWarn = !isDanger && pressure > SAFE_MAX;
+    const isSafe = pressure >= SAFE_MIN && pressure <= SAFE_MAX;
+    const isLow = pressure < SAFE_MIN;
+
     this.ui.pressureValue.classList.toggle("is-danger", isDanger);
     this.ui.pressureValue.classList.toggle("is-warning", isWarn);
+    this.ui.pressureValue.classList.toggle("is-safe", isSafe);
     this.ui.pressureBar.classList.toggle("is-danger", isDanger);
     this.ui.pressureBar.classList.toggle("is-warning", isWarn);
+    this.ui.pressureBar.classList.toggle("is-safe", isSafe);
+    this.ui.pressureBar.classList.toggle("is-low", isLow);
 
     this.ui.steamValue.textContent = steamStatus;
     this.ui.steamValue.classList.toggle(
@@ -326,8 +342,9 @@ export class Game {
     this.ui.steamValue.classList.toggle("is-danger", steamStatus === "CRITICAL");
     this.ui.steamValue.classList.toggle(
       "is-warning",
-      steamStatus === "PRESSURIZING"
+      steamStatus === "OVERPRESSURE"
     );
+    this.ui.steamValue.classList.toggle("is-safe", steamStatus === "SAFE FLOW");
 
     const pct = Math.round(sterilization);
     this.ui.sterilizationValue.textContent = `${pct}%`;
@@ -337,18 +354,24 @@ export class Game {
 
     if (nearest) {
       if (nearest.type === "valve") {
-        const pct = Math.round(nearest.openLevel * 100);
-        this.ui.instructionValue.textContent = `${nearest.label} (${pct}%)  •  E/Click: Toggle  •  Q/R or Scroll: Rotate`;
+        const vpct = Math.round(nearest.openLevel * 100);
+        this.ui.instructionValue.textContent = `${nearest.label} (${vpct}%)  •  E/Click: Toggle  •  Q/R or Scroll: Rotate`;
       } else {
         const action = nearest.active ? "unseal the chamber" : "seal the chamber";
         this.ui.instructionValue.textContent = `Press E or Click to ${action}`;
       }
-    } else if (pressure >= 75) {
+    } else if (isDanger) {
       this.ui.instructionValue.textContent =
-        "WARNING: High pressure! Open a steam valve to vent.";
+        "CRITICAL PRESSURE! Open steam valves immediately to vent below 65 PSI.";
+    } else if (isWarn) {
+      this.ui.instructionValue.textContent =
+        "Pressure above safe range (30–65 PSI). Rotate a valve open to balance.";
+    } else if (isLow && !this.state.chamberSealed) {
+      this.ui.instructionValue.textContent =
+        "Chamber unsealed. Interact with the SEAL CONSOLE to build pressure.";
     } else {
       this.ui.instructionValue.textContent =
-        "WASD / Arrows: Move  •  Mouse: Aim  •  E / Click: Interact  •  Esc / P: Pause";
+        "Keep pressure in the SAFE 30–65 PSI zone to sterilize at max speed.";
     }
   }
 

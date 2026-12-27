@@ -15,7 +15,7 @@ export function createInitialState() {
     mode: GAME_MODES.TITLE,
     elapsed: 0,
     level: 1,
-    pressure: 12.4,
+    pressure: CONFIG.PRESSURE.INITIAL,
     sterilization: 0,
     steamStatus: "NOMINAL",
     chamberStatus: "SEALED",

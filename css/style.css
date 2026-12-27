@@ -152,18 +152,59 @@ body {
 }
 
 .hud-bar-track {
+  position: relative;
   width: 100%;
-  height: 6px;
+  height: 7px;
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(159, 111, 214, 0.28);
   overflow: hidden;
 }
 
+.hud-safe-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 30%;
+  width: 35%;
+  background: rgba(88, 204, 148, 0.22);
+  border-left: 1px solid rgba(88, 204, 148, 0.7);
+  border-right: 1px solid rgba(88, 204, 148, 0.7);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hud-range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.hud-range-safe {
+  color: rgba(114, 218, 166, 0.9);
+}
+
 .hud-bar-fill {
+  position: relative;
+  z-index: 2;
   height: 100%;
   width: 12%;
   background: linear-gradient(90deg, #6f4fa8 0%, #9f6fd6 100%);
   transition: width 0.12s linear, background 0.2s ease;
+}
+
+.hud-bar-fill.is-safe {
+  background: linear-gradient(90deg, #2e8f64 0%, #58cc94 100%);
+}
+
+.hud-bar-fill.is-low {
+  background: linear-gradient(90deg, #4b5e87 0%, #7c9ad4 100%);
+}
+
+.hud-value.is-safe {
+  color: #6fe0aa;
 }
 
 .hud-bar-fill.is-warning {

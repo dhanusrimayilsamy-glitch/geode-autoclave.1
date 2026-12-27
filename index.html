@@ -25,13 +25,19 @@
             <span id="hud-level" class="hud-value">01</span>
           </div>
 
-          <div class="hud-group hud-meter">
+          <div class="hud-group hud-meter hud-pressure-meter">
             <div class="hud-meter-header">
               <span class="hud-label">PRESSURE</span>
-              <span id="hud-pressure" class="hud-value">12.4 PSI</span>
+              <span id="hud-pressure" class="hud-value">24.0 PSI</span>
             </div>
             <div class="hud-bar-track" aria-hidden="true">
+              <div class="hud-safe-zone" title="Safe range: 30-65 PSI"></div>
               <div id="hud-pressure-bar" class="hud-bar-fill"></div>
+            </div>
+            <div class="hud-range-labels" aria-hidden="true">
+              <span>0</span>
+              <span class="hud-range-safe">SAFE 30–65</span>
+              <span>100</span>
             </div>
           </div>
 

@@ -235,7 +235,7 @@ export class Renderer {
     ctx.font = "12px 'Courier New', monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `PHASE 5 // ${state.mode.toUpperCase()}`,
+      `PHASE 6 // ${state.mode.toUpperCase()}`,
       width - 40,
       height - 40
     );
