@@ -6,6 +6,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const ui = {
     titleScreen: document.getElementById("title-screen"),
     pauseScreen: document.getElementById("pause-screen"),
+    levelCompleteScreen: document.getElementById("level-complete-screen"),
+    levelCompleteHeading: document.getElementById("level-complete-heading"),
+    levelCompleteDesc: document.getElementById("level-complete-desc"),
+    nextLevelBtn: document.getElementById("btn-next-level"),
     hudOverlay: document.getElementById("hud-overlay"),
     levelValue: document.getElementById("hud-level"),
     pressureValue: document.getElementById("hud-pressure"),
@@ -33,6 +37,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-restart").addEventListener("click", () => {
+    game.reset();
+  });
+
+  document.getElementById("btn-next-level").addEventListener("click", () => {
+    game.advanceLevel();
+  });
+
+  document.getElementById("btn-replay-level").addEventListener("click", () => {
     game.reset();
   });
 });

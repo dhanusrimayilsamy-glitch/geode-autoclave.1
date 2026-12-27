@@ -12,7 +12,8 @@ export class Game {
     this.canvas.height = CONFIG.CANVAS_HEIGHT;
 
     this.ui = ui;
-    this.state = createInitialState();
+    this.maxUnlockedLevel = 1;
+    this.state = createInitialState(1);
     this.input = new InputManager(canvas);
     this.environment = new Environment(this.canvas.width, this.canvas.height);
     this.renderer = new Renderer(canvas);
@@ -58,7 +59,15 @@ export class Game {
   }
 
   reset() {
-    this.state = createInitialState();
+    this.state = createInitialState(this.state.level);
+    this.state.mode = GAME_MODES.PLAYING;
+    this._syncUI();
+  }
+
+  advanceLevel() {
+    const nextLevel = this.state.level < 2 ? this.state.level + 1 : 1;
+    this.maxUnlockedLevel = Math.max(this.maxUnlockedLevel, nextLevel);
+    this.state = createInitialState(nextLevel);
     this.state.mode = GAME_MODES.PLAYING;
     this._syncUI();
   }
@@ -456,10 +465,15 @@ export class Game {
         : 0;
 
     if (
+      !this.state.levelComplete &&
       this.state.nodes.length > 0 &&
       this.state.nodes.every((n) => n.trayComplete)
     ) {
       this.state.levelComplete = true;
+      if (this.state.level === 1) {
+        this.maxUnlockedLevel = Math.max(this.maxUnlockedLevel, 2);
+      }
+      this._syncUI();
     }
 
     if (openValves > 0) {
@@ -573,10 +587,28 @@ export class Game {
   }
 
   _syncUI() {
-    const { mode } = this.state;
+    const { mode, level, levelComplete } = this.state;
     this.ui.titleScreen.classList.toggle("hidden", mode !== GAME_MODES.TITLE);
     this.ui.pauseScreen.classList.toggle("hidden", mode !== GAME_MODES.PAUSED);
     this.ui.hudOverlay.classList.toggle("hidden", mode === GAME_MODES.TITLE);
+
+    if (this.ui.levelCompleteScreen) {
+      const showComplete = mode === GAME_MODES.PLAYING && levelComplete;
+      this.ui.levelCompleteScreen.classList.toggle("hidden", !showComplete);
+      if (showComplete) {
+        this.ui.levelCompleteHeading.textContent = `LEVEL ${String(level).padStart(2, "0")} COMPLETE`;
+        if (level === 1) {
+          this.ui.levelCompleteDesc.textContent =
+            "Level 02 unlocked: NODE C added, 2 extra steam valves, active resonant crystal shards, and faster pressure buildup.";
+          this.ui.nextLevelBtn.textContent = "START LEVEL 02";
+        } else {
+          this.ui.levelCompleteDesc.textContent =
+            "All containment trays sterilized across every chamber. The geode autoclave cycle is stable.";
+          this.ui.nextLevelBtn.textContent = "PLAY AGAIN";
+        }
+      }
+    }
+
     this._updateHUD(null);
   }
 }
