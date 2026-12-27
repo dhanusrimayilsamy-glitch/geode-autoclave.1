@@ -254,13 +254,14 @@ export class Game {
       bumper.hitGlow = Math.max(0, bumper.hitGlow - dt * 2.5);
     }
 
+    const coreCollisionRadius = 46;
     for (let i = this.state.steamPuffs.length - 1; i >= 0; i--) {
       const puff = this.state.steamPuffs[i];
       puff.life += dt;
       puff.x += puff.vx * dt;
       puff.y += puff.vy * dt;
 
-      // Reflect steam puffs off angled bumper walls
+      // 1. Collision with angled bumper walls (separate + reflect direction)
       for (const bumper of this.state.bumpers) {
         const dx = puff.x - bumper.x;
         const dy = puff.y - bumper.y;
@@ -268,20 +269,80 @@ export class Game {
         const sin = Math.sin(bumper.angle);
         const along = dx * cos + dy * sin;
         const perp = -dx * sin + dy * cos;
-        if (Math.abs(along) <= bumper.halfLen && Math.abs(perp) < puff.r + 5) {
+        const threshold = puff.r + 6;
+        if (Math.abs(along) <= bumper.halfLen + puff.r * 0.4 && Math.abs(perp) < threshold) {
           const nx = -sin;
           const ny = cos;
+          const sign = perp >= 0 ? 1 : -1;
+          const push = threshold - Math.abs(perp);
+          puff.x += nx * sign * push;
+          puff.y += ny * sign * push;
+
           const dot = puff.vx * nx + puff.vy * ny;
-          puff.vx -= 2 * dot * nx;
-          puff.vy -= 2 * dot * ny;
+          if (dot * sign < 0) {
+            puff.vx -= 2 * dot * nx;
+            puff.vy -= 2 * dot * ny;
+          }
+          puff.bounces = (puff.bounces || 0) + 1;
           bumper.hitGlow = 1;
         }
+      }
+
+      // 2. Collision with central autoclave core (circular bounce)
+      const cdx = puff.x - cx;
+      const cdy = puff.y - cy;
+      const cdist = Math.hypot(cdx, cdy);
+      if (cdist < coreCollisionRadius + puff.r && cdist > 0.001) {
+        const nx = cdx / cdist;
+        const ny = cdy / cdist;
+        puff.x = cx + nx * (coreCollisionRadius + puff.r);
+        puff.y = cy + ny * (coreCollisionRadius + puff.r);
+        const dot = puff.vx * nx + puff.vy * ny;
+        if (dot < 0) {
+          puff.vx -= 2 * dot * nx;
+          puff.vy -= 2 * dot * ny;
+        }
+      }
+
+      // 3. Collision with autoclave nodes (steam enters / is absorbed)
+      let absorbed = false;
+      for (const node of this.state.nodes) {
+        const hw = node.width / 2;
+        const hh = node.height / 2;
+        if (
+          puff.x + puff.r > node.x - hw &&
+          puff.x - puff.r < node.x + hw &&
+          puff.y + puff.r > node.y - hh &&
+          puff.y - puff.r < node.y + hh
+        ) {
+          absorbed = true;
+          break;
+        }
+      }
+
+      // 4. Collision with outer geode hollow wall
+      const bound = this.environment.clampToHollow(puff.x, puff.y, puff.r);
+      if (bound.x !== puff.x || bound.y !== puff.y) {
+        const nx = bound.x - puff.x;
+        const ny = bound.y - puff.y;
+        const len = Math.hypot(nx, ny);
+        if (len > 0.001) {
+          const ux = nx / len;
+          const uy = ny / len;
+          const dot = puff.vx * ux + puff.vy * uy;
+          if (dot < 0) {
+            puff.vx -= 1.6 * dot * ux;
+            puff.vy -= 1.6 * dot * uy;
+          }
+        }
+        puff.x = bound.x;
+        puff.y = bound.y;
       }
 
       puff.vx *= Math.exp(-1.8 * dt);
       puff.vy *= Math.exp(-1.8 * dt);
       puff.r += dt * 12;
-      if (puff.life >= puff.maxLife) {
+      if (absorbed || puff.life >= puff.maxLife) {
         this.state.steamPuffs.splice(i, 1);
       }
     }
