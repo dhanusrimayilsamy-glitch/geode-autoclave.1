@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geode Autoclave</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main id="game-container" class="game-container" aria-label="Geode Autoclave game screen">
+    <div id="canvas-frame" class="canvas-frame">
+      <canvas id="game-canvas" width="960" height="540">
+        Your browser does not support the HTML5 canvas element.
+      </canvas>
+
+      <!-- Subtle atmospheric overlays -->
+      <div class="crt-overlay" aria-hidden="true"></div>
+      <div class="vignette-overlay" aria-hidden="true"></div>
+
+      <!-- Minimal HUD shell (visible while playing) -->
+      <div id="hud-overlay" class="hud-overlay hidden" aria-live="polite">
+        <div class="hud-group">
+          <span class="hud-label">PRESSURE</span>
+          <span id="hud-pressure" class="hud-value">0.0 PSI</span>
+        </div>
+        <div class="hud-group">
+          <span class="hud-label">CHAMBER</span>
+          <span id="hud-chamber" class="hud-value">SEALED</span>
+        </div>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc)">II</button>
+      </div>
+
+      <!-- Title Screen Overlay -->
+      <section id="title-screen" class="overlay-screen">
+        <p class="eyebrow">SECTOR 04 // SPECIMEN CONTAINMENT</p>
+        <h1 class="game-title">GEODE<br /><span>AUTOCLAVE</span></h1>
+        <p class="tagline">Keep the pressure steady. Do not crack the shell.</p>
+        <button id="btn-start" class="primary-btn" type="button">INITIATE CYCLE</button>
+        <p class="controls-hint">WASD / Arrows: Move &nbsp;•&nbsp; Esc / P: Pause</p>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay-screen hidden" aria-label="Paused">
+        <h2 class="overlay-heading">CYCLE PAUSED</h2>
+        <div class="overlay-actions">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-restart" class="secondary-btn" type="button">RESET CYCLE</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
